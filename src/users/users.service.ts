@@ -5,20 +5,33 @@ import { UpdateUserInterface } from './interface/update-user.interface';
 //prisma
 import { PrismaService } from 'src/prisma/prisma.service';
 
+import * as bcrypt from 'bcrypt';
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  create(createUser: CreateUserInterface) {
-    return this.prisma.user.create({ data: createUser });
+  async create(createUser: CreateUserInterface) {
+    console.log('Creating user with data:', createUser);
+    const hashedPassword = await bcrypt.hash(createUser.password, 10);
+    const data = { ...createUser, password: hashedPassword };
+    return this.prisma.user.create({ data });
   }
 
   findAll() {
     return this.prisma.user.findMany();
   }
 
-  findOne(id: string) {
-    return this.prisma.user.findUnique({ where: { id } });
+  async findOne(id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+
+    if (!user) {
+      throw new Error('User not found'); // o lanzar NotFoundException en NestJS
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password, ...safeUser } = user;
+    return { user: safeUser };
   }
 
   update(id: string, updateUser: UpdateUserInterface) {
